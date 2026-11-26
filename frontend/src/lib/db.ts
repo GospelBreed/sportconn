@@ -767,7 +767,7 @@ export async function countEmailsSentSince(sinceIso: string): Promise<number> {
 
 // ---- replies + engine dashboard (0008) ----
 const REPLY_SELECT =
-  "*, leads:lead_id(id,full_name,company_name), email:email_message_id(id,subject,sequence_step), handler:handled_by(id,full_name)";
+  "*, leads:lead_id(id,full_name,company_name,email,contacts:lead_contacts(id,email)), email:email_message_id(id,subject,sequence_step), handler:handled_by(id,full_name)";
 
 export function listReplies(filter: "unhandled" | "handled" | "unmatched", limit = 200): Promise<EmailReply[]> {
   let q = supabase.from("email_replies").select(REPLY_SELECT).order("received_at", { ascending: false }).limit(limit);
@@ -824,7 +824,24 @@ export interface SendEmailInput {
   idempotency_key: string;
 }
 
-export async function sendLeadEmail(payload: SendEmailInput): Promise<{ id: string; warning?: string }> {
+export function sendLeadEmail(payload: SendEmailInput): Promise<{ id: string; warning?: string }> {
+  return invokeSendEmail(payload);
+}
+
+/** Answer an incoming reply in the same thread (0015): from the queue sender, CC kept, their message quoted. */
+export interface ThreadReplyInput {
+  reply_id: string;
+  body: string;
+  cc: string[];
+  include_quote: boolean;
+  idempotency_key: string;
+}
+
+export function replyInThread(payload: ThreadReplyInput): Promise<{ id: string; warning?: string }> {
+  return invokeSendEmail(payload);
+}
+
+async function invokeSendEmail(payload: SendEmailInput | ThreadReplyInput): Promise<{ id: string; warning?: string }> {
   const { data, error } = await supabase.functions.invoke("send-email", { body: payload });
   if (error) {
     let msg = error.message || "Could not send the email";

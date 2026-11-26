@@ -10,6 +10,7 @@ import { REPLY_CLASS_META, REPLY_CLASSES } from "@/lib/constants";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import type { EmailReply, ReplyClassification } from "@/types";
+import { ThreadReply, threadParticipants } from "./ThreadReply";
 
 type Filter = "unhandled" | "handled" | "unmatched";
 
@@ -58,6 +59,8 @@ function ReplyCard({ r }: { r: EmailReply }) {
   const toast = useToast();
   const update = useUpdateReply();
   const [expanded, setExpanded] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const copied = threadParticipants(r);
   const body = r.body_text ?? "";
   const long = body.length > 700;
   const meta = r.classification ? REPLY_CLASS_META[r.classification] : null;
@@ -94,6 +97,11 @@ function ReplyCard({ r }: { r: EmailReply }) {
             {r.email ? ` · replied to “${r.email.subject}”${r.email.sequence_step > 1 ? ` (follow-up ${r.email.sequence_step - 1})` : ""}` : ""}
             {` · ${formatRelative(r.received_at)}`}
           </p>
+          {copied.length > 0 && (
+            <p className="text-xs text-muted">
+              Copied: <span className="text-body">{copied.map((p) => (p.name ? `${p.name} <${p.email}>` : p.email)).join(", ")}</span>
+            </p>
+          )}
         </div>
         <span className="flex shrink-0 flex-wrap items-center gap-1.5">
           {meta ? (
@@ -155,18 +163,25 @@ function ReplyCard({ r }: { r: EmailReply }) {
                 </option>
               ))}
             </Select>
-            <a
-              href={mailto}
-              className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-medium text-body hover:bg-surface-2"
-            >
-              <Icon name="mail" size={13} /> Reply
-            </a>
+            {r.lead_id ? (
+              <Button size="sm" variant="secondary" onClick={() => setComposing(true)} disabled={composing}>
+                <Icon name="mail" size={13} /> Reply in thread
+              </Button>
+            ) : (
+              <a
+                href={mailto}
+                className="inline-flex h-8 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-medium text-body hover:bg-surface-2"
+              >
+                <Icon name="mail" size={13} /> Reply from my email app
+              </a>
+            )}
             <Button size="sm" variant={r.handled ? "secondary" : "primary"} onClick={() => save({ handled: !r.handled }, r.handled ? "Moved back to Needs a response" : "Marked handled")} loading={update.isPending}>
               {r.handled ? "Not handled" : "Mark handled"}
             </Button>
           </span>
         )}
       </div>
+      {composing && canWrite && <ThreadReply r={r} onDone={() => setComposing(false)} onCancel={() => setComposing(false)} />}
     </div>
   );
 }

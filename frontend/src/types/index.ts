@@ -529,6 +529,9 @@ export interface EmailReply {
   matched_by: "reply_address" | "sender_address" | "none";
   from_email: string;
   from_name?: string | null;
+  to_addresses?: string[];
+  cc_addresses?: string[];
+  message_id?: string | null;
   subject?: string | null;
   body_text?: string | null;
   received_at: string;
@@ -538,7 +541,7 @@ export interface EmailReply {
   classified_by?: "ai" | "staff" | null;
   handled: boolean;
   handled_at?: string | null;
-  leads?: Pick<Lead, "id" | "full_name" | "company_name"> | null;
+  leads?: (Pick<Lead, "id" | "full_name" | "company_name" | "email"> & { contacts?: { id: string; email: string | null }[] }) | null;
   email?: Pick<EmailMessage, "id" | "subject" | "sequence_step"> | null;
   handler?: Pick<AppUser, "id" | "full_name"> | null;
 }

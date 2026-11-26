@@ -57,6 +57,9 @@ Deno.test("htmlToText: tags, breaks, entities, scripts", () => {
 Deno.test("forwardText: says who replied, links the lead, includes the text", () => {
   const t = forwardText({ from: "Ada <ada@kuda.com>", company: "Kuda", text: "Yes please", leadUrl: "https://crm/leads?focus=1" });
   assert(t.startsWith("Ada <ada@kuda.com> (Kuda) replied") && t.includes("https://crm/leads?focus=1") && t.endsWith("Yes please"), t);
+  assert(!t.includes("They copied"), "no CC line without CC");
+  const c = forwardText({ from: "Ada <ada@kuda.com>", company: "Kuda", cc: ["it@kuda.com"], text: "Yes", leadUrl: "u" });
+  assert(c.includes("They copied: it@kuda.com") && c.includes("Reply in thread"), c);
 });
 
 Deno.test("safeEqual", () => {

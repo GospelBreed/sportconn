@@ -50,10 +50,11 @@ export function htmlToText(html: string): string {
 }
 
 /** The copy of a reply forwarded to the approver / owner. */
-export function forwardText(r: { from: string; company: string; text: string; leadUrl: string }): string {
+export function forwardText(r: { from: string; company: string; cc?: string[]; text: string; leadUrl: string }): string {
   return [
     `${r.from}${r.company ? ` (${r.company})` : ""} replied to a SportConn email.`,
-    `Reply to this message to answer them directly. It's saved on the lead: ${r.leadUrl}`,
+    ...(r.cc?.length ? [`They copied: ${r.cc.join(", ")}`] : []),
+    `To answer in the same conversation, with everyone copied, use the CRM: Email review → Replies → Reply in thread. It's saved on the lead: ${r.leadUrl}`,
     "",
     "----------",
     r.text.slice(0, 15000),

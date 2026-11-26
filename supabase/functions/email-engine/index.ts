@@ -46,6 +46,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { forwardText, fromFor, htmlToText, replyAddress, safeEqual, verifySvix, withFooter } from "./lib.ts";
 import { checkAddress } from "../_shared/neverbounce.ts";
+import { addressList, cleanMessageId, headerValue } from "../_shared/thread.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -269,14 +270,22 @@ async function receiveReply(providerId: string, meta: Json) {
     (typeof content.html === "string" ? htmlToText(content.html) : "") ||
     `(The message text couldn't be read from Resend${readError ? `: ${readError}` : ""}. Open it in Resend → Emails → Receiving.)`;
 
+  // CC and the thread ids (0015) let the CRM answer in the same conversation.
+  const cc = addressList(content.cc ?? meta.cc);
+  const messageId = cleanMessageId(content.message_id ?? headerValue(content.headers, "message-id") ?? meta.message_id);
+  const references = headerValue(content.headers, "references");
+
   const { data, error } = await db.rpc("email_record_reply", {
     p: {
       provider_id: providerId,
       from: content.from ?? meta.from,
-      to: Array.isArray(content.to) ? content.to : meta.to,
+      to: addressList(content.to ?? meta.to),
+      cc,
       subject: content.subject ?? meta.subject,
       text,
       received_at: content.created_at ?? meta.created_at,
+      message_id: messageId,
+      references,
     },
   });
   if (error) throw error;
@@ -296,7 +305,7 @@ async function receiveReply(providerId: string, meta: Json) {
             to: [person.email],
             reply_to: fromLine || undefined,
             subject: `Reply from ${rec.company ?? fromLine}: ${subject}`.slice(0, 200),
-            text: forwardText({ from: fromLine, company: String(rec.company ?? ""), text, leadUrl: rec.lead_id ? `${APP_URL}/leads?focus=${rec.lead_id}` : `${APP_URL}/email-review` }),
+            text: forwardText({ from: fromLine, company: String(rec.company ?? ""), cc, text, leadUrl: rec.lead_id ? `${APP_URL}/leads?focus=${rec.lead_id}` : `${APP_URL}/email-review` }),
           }),
         });
       } catch (e) {
