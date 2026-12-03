@@ -99,3 +99,23 @@ export function withQuote(answer: string, original: { from: string; receivedAt: 
     .join("\n");
   return `${answer.trimEnd()}\n\nOn ${date ? `${date}, ` : ""}${original.from} wrote:\n${quoted}`;
 }
+
+/**
+ * Whether an incoming email was addressed (To, CC or BCC) to `domain`.
+ * One Resend account can serve several CRMs and every webhook sees every
+ * inbound email, so each CRM keeps only mail sent to its own reply domain.
+ * Returns null when the lists hold no addresses at all (nothing to judge by).
+ */
+export function addressedToDomain(lists: unknown[], domain: string): boolean | null {
+  const want = domain.trim().toLowerCase();
+  let seen = false;
+  for (const list of lists) {
+    for (const raw of addressList(list)) {
+      const a = bareAddress(raw);
+      if (!a) continue;
+      seen = true;
+      if (a.split("@")[1] === want) return true;
+    }
+  }
+  return seen ? false : null;
+}

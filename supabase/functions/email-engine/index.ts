@@ -46,7 +46,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { forwardText, fromFor, htmlToText, replyAddress, safeEqual, verifySvix, withFooter } from "./lib.ts";
 import { checkAddress } from "../_shared/neverbounce.ts";
-import { addressList, cleanMessageId, headerValue } from "../_shared/thread.ts";
+import { addressedToDomain, addressList, cleanMessageId, headerValue } from "../_shared/thread.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -241,7 +241,14 @@ async function resendWebhook(req: Request) {
   const providerId = String(eventData.email_id ?? "");
   if (!type || !providerId) return json({ ok: true, ignored: true });
 
-  if (type === "email.received") return await receiveReply(providerId, eventData);
+  if (type === "email.received") {
+    // Several CRMs can share one Resend account, and every webhook then sees every
+    // inbound email: keep only mail addressed to this CRM's reply domain.
+    if (REPLY_DOMAIN && addressedToDomain([eventData.to, eventData.cc, eventData.bcc], REPLY_DOMAIN) === false) {
+      return json({ ok: true, ignored: true, reason: "other_domain" });
+    }
+    return await receiveReply(providerId, eventData);
+  }
 
   const { data, error } = await db.rpc("email_apply_event", { p_event_id: id, p_type: type, p_provider_id: providerId, p_payload: event });
   if (error) throw error;
@@ -264,6 +271,11 @@ async function receiveReply(providerId: string, meta: Json) {
     if (!res.ok) readError = typeof content.message === "string" ? content.message : `status ${res.status}`;
   } catch (e) {
     readError = e instanceof Error ? e.message : String(e);
+  }
+  // The webhook had no address lists to judge by: check the fetched message instead.
+  if (REPLY_DOMAIN && addressedToDomain([meta.to, meta.cc, meta.bcc], REPLY_DOMAIN) === null &&
+      addressedToDomain([content.to, content.cc, content.bcc], REPLY_DOMAIN) === false) {
+    return json({ ok: true, ignored: true, reason: "other_domain" });
   }
   const text =
     (typeof content.text === "string" && content.text.trim()) ||

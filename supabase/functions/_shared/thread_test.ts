@@ -1,4 +1,4 @@
-import { addressList, bareAddress, cleanMessageId, headerValue, isOwnAddress, replySubject, threadHeaders, threadParticipants, withQuote } from "./thread.ts";
+import { addressedToDomain, addressList, bareAddress, cleanMessageId, headerValue, isOwnAddress, replySubject, threadHeaders, threadParticipants, withQuote } from "./thread.ts";
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
@@ -64,4 +64,15 @@ Deno.test("withQuote", () => {
   const t = withQuote("Thanks Andrew.\n", { from: "Andrew <andrew@ecovis.com>", receivedAt: "2026-11-26T09:30:00Z", text: "Dear David,\n\nI have copied our IT person." });
   assert(t.startsWith("Thanks Andrew.\n\nOn 26 Nov 2026"), t);
   assert(t.includes("Andrew <andrew@ecovis.com> wrote:\n> Dear David,\n>\n> I have copied our IT person."), t);
+});
+
+Deno.test("addressedToDomain", () => {
+  const d = "contact.techiebreed.org";
+  assert(addressedToDomain([["reply+0f8e2c1a-1111-2222-3333-444455556666@contact.techiebreed.org"]], d) === true, "reply address on To");
+  assert(addressedToDomain([["Ada <ada@x.com>"], "David <reply+abc@Contact.TechieBreed.org>"], d) === true, "on CC, mixed case, string list");
+  assert(addressedToDomain([[{ email: "david@contact.techiebreed.org" }]], d) === true, "object entries");
+  assert(addressedToDomain([["reply+abc@contact.tsamgnt.com"], []], d) === false, "another CRM's reply domain");
+  assert(addressedToDomain([["x@evil-contact.techiebreed.org.example.com"]], d) === false, "look-alike domain");
+  assert(addressedToDomain([["someone@techiebreed.org"]], d) === false, "parent domain is not the reply domain");
+  assert(addressedToDomain([undefined, null, []], d) === null, "no addresses at all");
 });
